@@ -44,10 +44,15 @@ static void logic(string fileName)
     vector<std::pair<uint, uint>> sorted_id_counts(std::begin(id_count), std::end(id_count));
     std::ranges::sort(sorted_id_counts, std::less(), &std::pair<uint, uint>::second);
 
-    auto top_iter = std::rbegin(sorted_id_counts);
-    uint64_t top_three_products = std::accumulate(top_iter, std::next(top_iter, 3), (uint64_t)1, [](uint64_t prod, std::pair<uint, uint> id_count){
+    auto id_multiplier = [](uint64_t prod, std::pair<uint, uint> id_count){
         return prod * id_count.first;
-    });
+    };
 
-    cout << "\nTop three IDs score = " << top_three_products << endl;
+    auto top_iter = std::crbegin(sorted_id_counts);
+    auto low_iter = std::cbegin(sorted_id_counts);
+    uint64_t top_three_products = std::accumulate(top_iter, std::next(top_iter, 3), (uint64_t)1, id_multiplier);
+    uint64_t low_three_products = std::accumulate(low_iter, std::next(low_iter, 3), (uint64_t)1, id_multiplier);
+
+    cout << "\nTop three IDs score = " << top_three_products
+         << "\nLow three IDs score = " << low_three_products << endl;
 }
