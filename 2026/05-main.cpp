@@ -153,51 +153,41 @@ static void reset_sstream(std::stringstream& sstream)
 static uint64_t process_calculation(const vector<Button>& buttons, const vector<size_t>& presses)
 {
     std::stringstream calculator { "0" };
-    uint64_t value;
+    uint64_t value {0};
     for (const auto press_idx : presses) {
         switch(buttons[press_idx].operation) {
             case Button::Append: {
-                calculator >> value;
                 value *= 10;
                 value += buttons[press_idx].arg0;
-                reset_sstream(calculator);
-                calculator << value;
             } break;
 
             case Button::Multiply: {
-                calculator >> value;
                 value *= buttons[press_idx].arg0;
-                reset_sstream(calculator);
-                calculator << value;
             } break;
 
             case Button::Divide: {
-                calculator >> value;
                 value /= buttons[press_idx].arg0;
-                reset_sstream(calculator);
-                calculator << value;
             } break;
 
             case Button::Replace: {
+                calculator << value;
                 string s { calculator.str() };
                 std::replace(std::begin(s), std::end(s), '0' + buttons[press_idx].arg0, '0' + buttons[press_idx].arg1);
                 calculator.str(s);
+                calculator >> value;
+                reset_sstream(calculator);
             } break;
 
             case Button::Octal: {
+                calculator << std::oct << value << std::dec;
                 calculator >> value;
                 reset_sstream(calculator);
-                calculator << std::oct << value << std::dec;
             } break;
 
             case Button::Backspace: {
-                calculator >> value;
                 value /= 10;
-                reset_sstream(calculator);
-                calculator << value;
             } break;
         }
     }
-    calculator >> value;
     return value;
 }
