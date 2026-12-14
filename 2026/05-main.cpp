@@ -74,6 +74,43 @@ public:
         } break;
         }
     }
+
+    uint64_t apply_to(uint64_t value) const
+    {
+        std::stringstream calculator { ""s };
+        switch(operation) {
+            case Button::Append: {
+                value *= 10;
+                value += arg0;
+            } break;
+
+            case Button::Multiply: {
+                value *= arg0;
+            } break;
+
+            case Button::Divide: {
+                value /= arg0;
+            } break;
+
+            case Button::Replace: {
+                calculator << value;
+                string s { calculator.str() };
+                std::replace(std::begin(s), std::end(s), '0' + arg0, '0' + arg1);
+                calculator.str(s);
+                calculator >> value;
+            } break;
+
+            case Button::Octal: {
+                calculator << std::oct << value << std::dec;
+                calculator >> value;
+            } break;
+
+            case Button::Backspace: {
+                value /= 10;
+            } break;
+        }
+        return value;
+    }
 };
 
 static uint64_t process_calculation(const vector<Button>& buttons, const vector<size_t>& presses);
@@ -144,50 +181,11 @@ static void logic(string fileName)
          << endl;
 }
 
-static void reset_sstream(std::stringstream& sstream)
-{
-    sstream.clear();
-    sstream.str(""s);
-}
-
 static uint64_t process_calculation(const vector<Button>& buttons, const vector<size_t>& presses)
 {
-    std::stringstream calculator { "0" };
     uint64_t value {0};
     for (const auto press_idx : presses) {
-        switch(buttons[press_idx].operation) {
-            case Button::Append: {
-                value *= 10;
-                value += buttons[press_idx].arg0;
-            } break;
-
-            case Button::Multiply: {
-                value *= buttons[press_idx].arg0;
-            } break;
-
-            case Button::Divide: {
-                value /= buttons[press_idx].arg0;
-            } break;
-
-            case Button::Replace: {
-                calculator << value;
-                string s { calculator.str() };
-                std::replace(std::begin(s), std::end(s), '0' + buttons[press_idx].arg0, '0' + buttons[press_idx].arg1);
-                calculator.str(s);
-                calculator >> value;
-                reset_sstream(calculator);
-            } break;
-
-            case Button::Octal: {
-                calculator << std::oct << value << std::dec;
-                calculator >> value;
-                reset_sstream(calculator);
-            } break;
-
-            case Button::Backspace: {
-                value /= 10;
-            } break;
-        }
+        value = buttons[press_idx].apply_to(value);
     }
     return value;
 }
