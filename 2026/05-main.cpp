@@ -124,19 +124,8 @@ int main()
     return 0;
 }
 
-static void logic(string fileName)
+static uint64_t part1(vector<Button>& buttons)
 {
-    cout << "Processing " << fileName << " file " << endl;
-    std::ifstream input(fileName);
-
-    vector<Button> buttons {};
-
-    for (string button; (input >> button);) {
-        cout << "." << std::flush; // Progress report
-
-        buttons.emplace_back(button);
-    }
-
     unordered_set<uint64_t> results {0};
 
     for (int number_of_buttons = 3; number_of_buttons > 0; --number_of_buttons) {
@@ -175,9 +164,25 @@ static void logic(string fileName)
         }
     }
 
-    const uint64_t sum = std::accumulate(std::cbegin(results), std::cend(results), 0);
+    return std::accumulate(std::cbegin(results), std::cend(results), (uint64_t)0);
+}
 
-    cout << "\nSum of reachable numbers = " << sum
+static void logic(string fileName)
+{
+    cout << "Processing " << fileName << " file " << endl;
+    std::ifstream input(fileName);
+
+    vector<Button> buttons {};
+
+    for (string button; (input >> button);) {
+        cout << "." << std::flush; // Progress report
+
+        buttons.emplace_back(button);
+    }
+
+    const uint64_t sum = part1(buttons);
+
+    cout << "\nSum of reachable numbers up to three button presses = " << sum
          << endl;
 }
 
