@@ -115,6 +115,8 @@ public:
 
 static uint64_t process_calculation(const vector<Button>& buttons, const vector<size_t>& presses);
 
+static uint64_t part2(vector<Button>& buttons);
+
 int main()
 {
     cout << "Advent of Code 2026: 05\n";
@@ -167,6 +169,60 @@ static uint64_t part1(vector<Button>& buttons)
     return std::accumulate(std::cbegin(results), std::cend(results), (uint64_t)0);
 }
 
+static uint64_t part2(vector<Button>& buttons)
+{
+    unordered_set<uint64_t> results {0};
+
+    // DFS of possible combinations
+    // A branch dies if it produces an already known result (meaning whatever follows has already been explored by the previous encounter)
+    // or when all options for it result in invalid values.
+    // A value is invalid if it >= 10000 (assigned display can only show up to 4 digit numbers).
+    vector<size_t> combination { 0 };
+
+    // Start from the beginning
+    uint64_t current_value { 0 };
+
+    for (bool not_done = true; not_done;) {
+        // Process combination
+        const uint64_t new_value = buttons[combination.back()].apply_to(current_value);
+        if ((new_value >= 10000) || (results.contains(new_value))) {
+            bool popped_values = false;
+            // Combination resulted in a known or invalid value -> no need to keep looking on this branch
+            while (!combination.empty() && (combination.back() >= buttons.size() - 1)) {
+                // Exhausted this depth level choices --> move up
+                combination.pop_back();
+                popped_values = true;
+            }
+            if (combination.empty()) {
+                // Exhausted all combination paths
+                not_done = false;
+            }
+            else {
+                // Pick next value on this level
+                ++combination.back();
+            }
+
+            if (popped_values) {
+                if (combination.size() > 1) {
+                    // Restore calculation reference value up to this point in the chain
+                    current_value = process_calculation(buttons, vector<size_t>(combination.begin(), combination.end() - 1));
+                }
+                else {
+                    current_value = 0;
+                }
+            }
+        }
+        else {
+            // New combination result, register and go deeper
+            results.insert(new_value);
+            combination.emplace_back(0);
+            current_value = new_value;
+        }
+    }
+
+    return std::accumulate(std::cbegin(results), std::cend(results), (uint64_t)0);
+}
+
 static void logic(string fileName)
 {
     cout << "Processing " << fileName << " file " << endl;
@@ -181,8 +237,10 @@ static void logic(string fileName)
     }
 
     const uint64_t sum = part1(buttons);
+    const uint64_t total_sum = part2(buttons);
 
     cout << "\nSum of reachable numbers up to three button presses = " << sum
+         << "\nSum of all reachable numbers <= 10000 = " << total_sum
          << endl;
 }
 
