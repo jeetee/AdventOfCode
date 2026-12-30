@@ -4,9 +4,11 @@
 #include <string>
 
 #include <algorithm>
+#include <execution>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 using std::cout;
@@ -17,18 +19,39 @@ using std::unordered_map;
 using std::unordered_set;
 using std::vector;
 
-static void logic(string fileName);
+struct Point {
+    size_t x;
+    size_t y;
+};
+
+static void logic(string fileName, std::unordered_map<uint, Point>& orientation);
 
 int main()
 {
+    std::unordered_map<uint, Point> orientation_example_1 {
+        std::make_pair(1u, Point{ 11, 20 }),
+        std::make_pair(2u, Point{ 10, 22 }),
+        std::make_pair(3u, Point{ 12, 20 }),
+    };
+    std::unordered_map<uint, Point> orientation_example_2 {
+        std::make_pair(1u, Point{ 0, 0 }),
+        std::make_pair(2u, Point{ 0, 1 }),
+        std::make_pair(16u, Point{ 3, 0 }),
+    };
+    std::unordered_map<uint, Point> orientation_input {
+        std::make_pair(1u, Point{ 47, 30 }),
+        std::make_pair(2u, Point{ 29, 59 }),
+        std::make_pair(3u, Point{ 56, 35 }),
+    };
+
     cout << "Advent of Code 2026: 06\n";
-    logic("06-example.txt"s); logic("06-example-2.txt"s);
+    logic("06-example.txt"s, orientation_example_1); logic("06-example-2.txt"s, orientation_example_2);
     cout << endl;
-    logic("06-input.txt"s);
+    logic("06-input.txt"s, orientation_input);
     return 0;
 }
 
-static void logic(string fileName)
+static void logic(string fileName, std::unordered_map<uint, Point>& orientation)
 {
     cout << "Processing " << fileName << " file " << endl;
     std::ifstream input(fileName);
@@ -145,7 +168,75 @@ static void logic(string fileName)
 
     const uint middle_id = light_grid[half_grid_idx][half_grid_idx]->first;
 
+    // Part 2 - identify point coordinates and compensate for orientation and translation
+    std::unordered_set<uint> light_ids_of_interest {7, 2026};
+    std::transform(std::cbegin(orientation), std::cend(orientation), std::inserter(light_ids_of_interest, std::end(light_ids_of_interest)), [](const auto& reference){
+       return reference.first;
+    });
+    std::unordered_map<uint, Point> lights_of_interest;
+    for (size_t h = grid_size; h --> 0;) {
+        for (size_t w = grid_size; w --> 0;) {
+            const uint light_id = light_grid[h][w]->first;
+            if (light_ids_of_interest.contains(light_id)) {
+                lights_of_interest[light_id] = Point { w, h };
+            }
+        }
+    }
+    // Compare relative distances in found and orientation coordinate systems
+    bool swap_xy {false}, mirror_x {false}, mirror_y {false}, indeterminate_mirror_x {true}, indeterminate_mirror_y {true};
+    for (auto ref_p1 = std::cbegin(orientation); (ref_p1 != std::cend(orientation)) && (indeterminate_mirror_x || indeterminate_mirror_y); ++ref_p1) {
+        for (auto ref_p2 = std::next(ref_p1); (ref_p2 != std::cend(orientation)) && (indeterminate_mirror_x || indeterminate_mirror_y); ++ref_p2) {
+            const auto ref_dx = (int64_t)ref_p2->second.x - (int64_t)ref_p1->second.x;
+            const auto ref_dy = (int64_t)ref_p2->second.y - (int64_t)ref_p1->second.y;
+            auto found_dx = (int64_t)lights_of_interest[ref_p2->first].x - (int64_t)lights_of_interest[ref_p1->first].x;
+            auto found_dy = (int64_t)lights_of_interest[ref_p2->first].y - (int64_t)lights_of_interest[ref_p1->first].y;
+            if ((std::abs(ref_dx) != std::abs(found_dx)) && (std::abs(ref_dx) == std::abs(found_dy))) {
+                // X & Y are swapped
+                std::swap(found_dx, found_dy);
+                swap_xy = true;
+            }
+            if (ref_dx != 0) {
+                indeterminate_mirror_x = false;
+                if (ref_dx == -found_dx) {
+                    mirror_x = true;
+                }
+            }
+            if (ref_dy != 0) {
+                indeterminate_mirror_y = false;
+                if (ref_dy == -found_dy) {
+                    mirror_y = true;
+                }
+            }
+        }
+    }
+    // Find translation: process transformation chain, compare with reference
+    // Let's do the transformation chain for all found lights of interest, as we need it for the solution of interest anyway as well
+    std::for_each(std::execution::par, std::begin(lights_of_interest), std::end(lights_of_interest), [&](auto& light){
+        if (swap_xy) {
+            std::swap(light.second.x, light.second.y);
+        }
+        if (mirror_x) {
+            light.second.x = last_grid_idx - light.second.x;
+        }
+        if (mirror_y) {
+            light.second.y = last_grid_idx - light.second.y;
+        }
+    });
+    // Now for the translation
+    const auto ref_p1 = std::cbegin(orientation);
+    const auto translate_x = (int64_t)ref_p1->second.x - (int64_t)lights_of_interest[ref_p1->first].x;
+    const auto translate_y = (int64_t)ref_p1->second.y - (int64_t)lights_of_interest[ref_p1->first].y;
+
     cout << "\nID of middle light = " << middle_id
-         << endl;
+         << endl
+         << "Resulting light coordinates (ID: x, y)";
+    for (auto& light : lights_of_interest) {
+        if (orientation.contains(light.first)) {
+            // Skip known points
+            continue;
+        }
+        cout << "\n" << light.first << ": " << (light.second.x + translate_x) << ", " << (light.second.y + translate_y);
+    }
+    cout << endl;
 }
 
